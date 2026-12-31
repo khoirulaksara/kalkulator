@@ -3,12 +3,17 @@ package com.example.kalkulator.data
 import android.content.Context
 import androidx.core.content.edit
 import com.example.kalkulator.domain.CalculatorState
+import com.example.kalkulator.domain.MagicTriggerMode
 
 interface MagicPreferences {
     fun loadCustomText(): String
     fun saveCustomText(text: String)
     fun loadShakeEnabled(): Boolean
     fun saveShakeEnabled(enabled: Boolean)
+    fun loadTriggerMode(): MagicTriggerMode
+    fun saveTriggerMode(mode: MagicTriggerMode)
+    fun loadOneShotAntiCopy(): Boolean
+    fun saveOneShotAntiCopy(enabled: Boolean)
 }
 
 class SharedPreferencesMagicPreferences(context: Context) : MagicPreferences {
@@ -31,9 +36,25 @@ class SharedPreferencesMagicPreferences(context: Context) : MagicPreferences {
         prefs.edit { putBoolean(KEY_SHAKE_ENABLED, enabled) }
     }
 
+    override fun loadTriggerMode(): MagicTriggerMode =
+        MagicTriggerMode.fromKey(prefs.getString(KEY_TRIGGER_MODE, null))
+
+    override fun saveTriggerMode(mode: MagicTriggerMode) {
+        prefs.edit { putString(KEY_TRIGGER_MODE, mode.storageKey) }
+    }
+
+    override fun loadOneShotAntiCopy(): Boolean =
+        prefs.getBoolean(KEY_ONE_SHOT_ANTI_COPY, true)
+
+    override fun saveOneShotAntiCopy(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_ONE_SHOT_ANTI_COPY, enabled) }
+    }
+
     private companion object {
         const val PREFS_NAME = "magic_kalkulator_prefs"
         const val KEY_CUSTOM_TEXT = "custom_text"
         const val KEY_SHAKE_ENABLED = "shake_enabled"
+        const val KEY_TRIGGER_MODE = "trigger_mode"
+        const val KEY_ONE_SHOT_ANTI_COPY = "one_shot_anti_copy"
     }
 }

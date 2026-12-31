@@ -3,6 +3,7 @@ package com.example.kalkulator
 import com.example.kalkulator.domain.CalculatorAction
 import com.example.kalkulator.domain.CalculatorEngine
 import com.example.kalkulator.domain.CalculatorState
+import com.example.kalkulator.domain.MagicTriggerMode
 import com.example.kalkulator.domain.Operator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -120,17 +121,17 @@ class CalculatorEngineTest {
     }
 
     @Test
-    fun `shake reveals custom text only when enabled and display is non-zero`() {
+    fun `magic trigger reveals custom text only when enabled and display is non-zero`() {
         val atZero = runActions(
             CalculatorState(customText = "Magic!"),
-            CalculatorAction.ShakeDetected,
+            CalculatorAction.MagicTriggered,
         )
         assertFalse(atZero.showCustomText)
 
         val nonZero = runActions(
             CalculatorState(customText = "Magic!"),
             *digits("42"),
-            CalculatorAction.ShakeDetected,
+            CalculatorAction.MagicTriggered,
         )
         assertTrue(nonZero.showCustomText)
         assertEquals("Magic!", nonZero.visibleDisplay)
@@ -138,9 +139,58 @@ class CalculatorEngineTest {
         val disabled = runActions(
             CalculatorState(customText = "Magic!", shakeEnabled = false),
             *digits("42"),
-            CalculatorAction.ShakeDetected,
+            CalculatorAction.MagicTriggered,
         )
         assertFalse(disabled.showCustomText)
+    }
+
+    @Test
+    fun `one-shot anti-copy auto-locks after reveal and silently re-arms on triple-tap AC`() {
+        val revealed = runActions(
+            CalculatorState(customText = "Sulap!", oneShotAntiCopy = true, isMagicArmed = true),
+            *digits("77"),
+            CalculatorAction.MagicTriggered,
+        )
+        assertTrue(revealed.showCustomText)
+
+        // Clearing disarms automatically so friends can't copy the trick
+        val afterClear = runActions(
+            revealed,
+            CalculatorAction.ClearOrBackspace,
+            *digits("99"),
+            CalculatorAction.MagicTriggered,
+        )
+        assertFalse(afterClear.isMagicArmed)
+        assertFalse(afterClear.showCustomText)
+        assertEquals("99", afterClear.visibleDisplay)
+
+        // 1 or 2 taps on AC at 0 stay locked
+        val twoAcTaps = runActions(
+            afterClear,
+            CalculatorAction.ClearAll,
+            CalculatorAction.ClearOrBackspace,
+            CalculatorAction.ClearOrBackspace,
+        )
+        assertFalse(twoAcTaps.isMagicArmed)
+
+        // 3rd consecutive tap on AC naturally re-arms for 1 more trick
+        val reArmed = runActions(
+            twoAcTaps,
+            CalculatorAction.ClearOrBackspace,
+            *digits("42"),
+            CalculatorAction.MagicTriggered,
+        )
+        assertTrue(reArmed.showCustomText)
+        assertEquals("Sulap!", reArmed.visibleDisplay)
+    }
+
+    @Test
+    fun `set trigger mode updates state cleanly`() {
+        val updated = CalculatorEngine.reduce(
+            CalculatorState(),
+            CalculatorAction.SetTriggerMode(MagicTriggerMode.PROXIMITY_AND_SHAKE),
+        )
+        assertEquals(MagicTriggerMode.PROXIMITY_AND_SHAKE, updated.triggerMode)
     }
 
     @Test

@@ -1,13 +1,13 @@
 package com.example.kalkulator.ui
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -29,13 +29,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
@@ -51,6 +55,8 @@ import com.example.kalkulator.domain.CalculatorState
 import com.example.kalkulator.domain.Operator
 import com.example.kalkulator.ui.theme.CalculatorColors
 import com.example.kalkulator.ui.theme.SfProDisplay
+import kotlinx.coroutines.delay
+import kotlin.random.Random
 
 @Composable
 fun CalculatorScreen(
@@ -60,6 +66,46 @@ fun CalculatorScreen(
 ) {
     val haptics = LocalHapticFeedback.current
     val buttonSpacing = 14.dp
+
+    // Magic reveal text & subtle scale:
+    // - Hidden modes (Proximity / Flip): instant seamless swap while covered by hand/table.
+    // - Visible Shake mode: smooth digit-to-text magic morph reveal.
+    var renderedText by remember { mutableStateOf(state.visibleDisplay) }
+    val scaleAnim = remember { Animatable(1f) }
+
+    LaunchedEffect(state.showCustomText, state.visibleDisplay, state.triggerMode) {
+        if (state.showCustomText && !state.triggerMode.isHiddenReveal) {
+            val target = state.customText
+            val morphCharset = "0123456789"
+            val steps = 8
+            scaleAnim.snapTo(0.95f)
+            for (step in 1 until steps) {
+                val revealCount = (target.length * step) / steps
+                renderedText = buildString(target.length) {
+                    for (i in target.indices) {
+                        val ch = target[i]
+                        if (i < revealCount || ch.isWhitespace()) {
+                            append(ch)
+                        } else {
+                            append(morphCharset[Random.nextInt(morphCharset.length)])
+                        }
+                    }
+                }
+                delay(38L)
+            }
+            renderedText = target
+            scaleAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            )
+        } else {
+            scaleAnim.snapTo(1f)
+            renderedText = state.visibleDisplay
+        }
+    }
 
     Column(
         modifier = modifier
@@ -80,7 +126,7 @@ fun CalculatorScreen(
             verticalArrangement = Arrangement.Bottom,
             horizontalAlignment = Alignment.End,
         ) {
-            if (state.history.isNotEmpty()) {
+            if (state.history.isNotEmpty() && !state.showCustomText) {
                 Text(
                     text = state.history,
                     style = TextStyle(
@@ -98,37 +144,29 @@ fun CalculatorScreen(
                 Spacer(modifier = Modifier.height(4.dp))
             }
 
-            AnimatedContent(
-                targetState = state.showCustomText to state.visibleDisplay,
-                transitionSpec = {
-                    if (targetState.first && !initialState.first) {
-                        fadeIn(animationSpec = tween(durationMillis = 420)) togetherWith
-                            fadeOut(animationSpec = tween(durationMillis = 150))
-                    } else {
-                        fadeIn(animationSpec = tween(durationMillis = 60)) togetherWith
-                            fadeOut(animationSpec = tween(durationMillis = 60))
-                    }
-                },
-                label = "ios_calculator_display",
-            ) { (isCustom, text) ->
-                val displaySize = computeDisplayFontSize(text, isCustom)
-                Text(
-                    text = text,
-                    style = TextStyle(
-                        color = CalculatorColors.PrimaryText,
-                        fontSize = displaySize,
-                        lineHeight = displaySize * 1.08f,
-                        letterSpacing = if (isCustom) (-0.5).sp else (-2).sp,
-                        fontFamily = SfProDisplay,
-                        fontWeight = if (isCustom) FontWeight.Medium else FontWeight.Normal,
-                        fontFeatureSettings = if (isCustom) null else "tnum",
-                        textAlign = TextAlign.End,
-                    ),
-                    maxLines = if (isCustom) 3 else 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            val isCustom = state.showCustomText
+            val displaySize = computeDisplayFontSize(renderedText, isCustom)
+            Text(
+                text = renderedText,
+                style = TextStyle(
+                    color = CalculatorColors.PrimaryText,
+                    fontSize = displaySize,
+                    lineHeight = displaySize * 1.08f,
+                    letterSpacing = if (isCustom) (-0.5).sp else (-2).sp,
+                    fontFamily = SfProDisplay,
+                    fontWeight = if (isCustom) FontWeight.Medium else FontWeight.Normal,
+                    fontFeatureSettings = if (isCustom) null else "tnum",
+                    textAlign = TextAlign.End,
+                ),
+                maxLines = if (isCustom) 3 else 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        scaleX = scaleAnim.value
+                        scaleY = scaleAnim.value
+                    },
+            )
         }
 
         // Pixel-perfect iPhone keypad geometry
@@ -172,7 +210,6 @@ fun CalculatorScreen(
                         onClick = { onAction(CalculatorAction.Percentage) },
                     )
                     IosOperatorButton(
-                        operator = Operator.DIVIDE,
                         displaySymbol = "÷",
                         isActive = state.activeOperator == Operator.DIVIDE && state.isEnteringNewNumber,
                         size = buttonSize,
@@ -185,7 +222,6 @@ fun CalculatorScreen(
                     IosDigitButton('8', buttonSize, onAction)
                     IosDigitButton('9', buttonSize, onAction)
                     IosOperatorButton(
-                        operator = Operator.MULTIPLY,
                         displaySymbol = "×",
                         isActive = state.activeOperator == Operator.MULTIPLY && state.isEnteringNewNumber,
                         size = buttonSize,
@@ -198,7 +234,6 @@ fun CalculatorScreen(
                     IosDigitButton('5', buttonSize, onAction)
                     IosDigitButton('6', buttonSize, onAction)
                     IosOperatorButton(
-                        operator = Operator.SUBTRACT,
                         displaySymbol = "−",
                         isActive = state.activeOperator == Operator.SUBTRACT && state.isEnteringNewNumber,
                         size = buttonSize,
@@ -211,7 +246,6 @@ fun CalculatorScreen(
                     IosDigitButton('2', buttonSize, onAction)
                     IosDigitButton('3', buttonSize, onAction)
                     IosOperatorButton(
-                        operator = Operator.ADD,
                         displaySymbol = "+",
                         isActive = state.activeOperator == Operator.ADD && state.isEnteringNewNumber,
                         size = buttonSize,
@@ -224,10 +258,6 @@ fun CalculatorScreen(
                         buttonSize = buttonSize,
                         spacing = buttonSpacing,
                         onClick = { onAction(CalculatorAction.Digit('0')) },
-                        onLongClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onAction(CalculatorAction.ToggleShakeFeature)
-                        },
                     )
                     IosCalcButton(
                         label = ".",
@@ -272,7 +302,6 @@ private fun IosDigitButton(
 
 @Composable
 private fun IosOperatorButton(
-    operator: Operator,
     displaySymbol: String,
     isActive: Boolean,
     size: Dp,
@@ -297,13 +326,11 @@ private fun IosOperatorButton(
     )
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun IosZeroButton(
     buttonSize: Dp,
     spacing: Dp,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -324,14 +351,12 @@ private fun IosZeroButton(
             .height(buttonSize)
             .clip(RoundedCornerShape(percent = 50))
             .background(backgroundColor)
-            .combinedClickable(
+            .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
-                onLongClick = onLongClick,
             ),
     ) {
-        // Center the "0" inside the left circular half, matching iPhone Calculator
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier.size(buttonSize),

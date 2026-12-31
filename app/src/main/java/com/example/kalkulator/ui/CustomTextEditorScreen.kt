@@ -2,6 +2,7 @@ package com.example.kalkulator.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,10 +11,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -32,11 +37,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.kalkulator.domain.MagicTriggerMode
 import com.example.kalkulator.ui.theme.CalculatorColors
 import com.example.kalkulator.ui.theme.SfProDisplay
 
@@ -44,8 +51,13 @@ import com.example.kalkulator.ui.theme.SfProDisplay
 @Composable
 fun CustomTextEditorScreen(
     initialText: String,
-    shakeEnabled: Boolean,
-    onToggleShake: () -> Unit,
+    magicEnabled: Boolean,
+    oneShotAntiCopy: Boolean,
+    selectedMode: MagicTriggerMode,
+    hasProximitySensor: Boolean,
+    onToggleMagic: () -> Unit,
+    onToggleOneShotAntiCopy: () -> Unit,
+    onSelectMode: (MagicTriggerMode) -> Unit,
     onSave: (String) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -59,7 +71,7 @@ fun CustomTextEditorScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Custom Text",
+                        text = "Pengaturan Sulap",
                         color = CalculatorColors.PrimaryText,
                         fontFamily = SfProDisplay,
                         fontWeight = FontWeight.Medium,
@@ -97,6 +109,7 @@ fun CustomTextEditorScreen(
                 .fillMaxSize()
                 .background(CalculatorColors.Background)
                 .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
                 .padding(16.dp),
         ) {
             OutlinedTextField(
@@ -135,40 +148,155 @@ fun CustomTextEditorScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(CalculatorColors.CardSurface)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                    .background(CalculatorColors.CardSurface),
             ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text(
-                        text = "Fitur Shake",
-                        color = CalculatorColors.PrimaryText,
-                        fontSize = 17.sp,
-                        fontFamily = SfProDisplay,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Goyangkan HP saat layar tidak 0 (tahan tombol 0 untuk toggle cepat)",
-                        color = CalculatorColors.SecondaryText,
-                        fontSize = 13.sp,
-                        fontFamily = SfProDisplay,
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = "Aktifkan Sulap",
+                            color = CalculatorColors.PrimaryText,
+                            fontSize = 17.sp,
+                            fontFamily = SfProDisplay,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Aktifkan sensor pemicu pesan ajaib",
+                            color = CalculatorColors.SecondaryText,
+                            fontSize = 13.sp,
+                            fontFamily = SfProDisplay,
+                        )
+                    }
+
+                    Switch(
+                        checked = magicEnabled,
+                        onCheckedChange = { onToggleMagic() },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = CalculatorColors.PrimaryText,
+                            checkedTrackColor = CalculatorColors.OperatorButton,
+                        ),
                     )
                 }
 
-                Switch(
-                    checked = shakeEnabled,
-                    onCheckedChange = { onToggleShake() },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = CalculatorColors.PrimaryText,
-                        checkedTrackColor = CalculatorColors.OperatorButton,
-                    ),
+                HorizontalDivider(
+                    color = CalculatorColors.Background,
+                    thickness = 0.75.dp,
+                    modifier = Modifier.padding(start = 16.dp),
                 )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = "Anti-Tiru (Sekali Pakai)",
+                            color = CalculatorColors.PrimaryText,
+                            fontSize = 17.sp,
+                            fontFamily = SfProDisplay,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Otomatis terkunci setelah sulap selesai agar tidak bisa ditiru teman. Tekan tombol AC 3x berturut-turut untuk mengaktifkan 1x lagi.",
+                            color = CalculatorColors.SecondaryText,
+                            fontSize = 13.sp,
+                            fontFamily = SfProDisplay,
+                        )
+                    }
+
+                    Switch(
+                        checked = oneShotAntiCopy,
+                        onCheckedChange = { onToggleOneShotAntiCopy() },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = CalculatorColors.PrimaryText,
+                            checkedTrackColor = CalculatorColors.OperatorButton,
+                        ),
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            Text(
+                text = "MODE PEMICU",
+                color = CalculatorColors.SecondaryText,
+                fontSize = 12.sp,
+                fontFamily = SfProDisplay,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(CalculatorColors.CardSurface),
+            ) {
+                MagicTriggerMode.entries.forEachIndexed { index, mode ->
+                    val supported = !mode.usesProximity || hasProximitySensor
+                    val isSelected = mode == selectedMode
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .alpha(if (supported) 1f else 0.45f)
+                            .clickable(enabled = supported) { onSelectMode(mode) }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = mode.title,
+                                color = CalculatorColors.PrimaryText,
+                                fontSize = 16.sp,
+                                fontFamily = SfProDisplay,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = if (supported) {
+                                    mode.subtitle
+                                } else {
+                                    "Sensor proximity tidak tersedia di perangkat ini"
+                                },
+                                color = CalculatorColors.SecondaryText,
+                                fontSize = 13.sp,
+                                fontFamily = SfProDisplay,
+                            )
+                        }
+
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = "Dipilih",
+                                tint = CalculatorColors.OperatorButton,
+                            )
+                        }
+                    }
+
+                    if (index < MagicTriggerMode.entries.lastIndex) {
+                        HorizontalDivider(
+                            color = CalculatorColors.Background,
+                            thickness = 0.75.dp,
+                            modifier = Modifier.padding(start = 16.dp),
+                        )
+                    }
+                }
             }
         }
     }

@@ -6,11 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -19,7 +17,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.kalkulator.data.SharedPreferencesMagicPreferences
 import com.example.kalkulator.domain.CalculatorAction
-import com.example.kalkulator.sensor.shakeEvents
+import com.example.kalkulator.sensor.hasProximitySensor
+import com.example.kalkulator.sensor.magicTriggerEvents
 import com.example.kalkulator.ui.CalculatorScreen
 import com.example.kalkulator.ui.CalculatorViewModel
 import com.example.kalkulator.ui.CustomTextEditorScreen
@@ -35,7 +34,6 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
-        hideSystemNavigationBar()
 
         setContent {
             MagicKalkulatorTheme {
@@ -45,12 +43,16 @@ class MainActivity : ComponentActivity() {
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 val context = LocalContext.current
                 val lifecycleOwner = LocalLifecycleOwner.current
+                val proximityAvailable = remember(context) { context.hasProximitySensor() }
 
-                LaunchedEffect(state.shakeEnabled, lifecycleOwner) {
-                    if (!state.shakeEnabled) return@LaunchedEffect
-                    lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                        context.shakeEvents().collect {
-                            viewModel.onAction(CalculatorAction.ShakeDetected)
+                LaunchedEffect(state.canTriggerMagic, state.triggerMode, lifecycleOwner) {
+                    if (!state.canTriggerMagic) return@LaunchedEffect
+                    lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                        context.magicTriggerEvents(
+                            mode = state.triggerMode,
+                            isWindowFocused = { hasWindowFocus() },
+                        ).collect {
+                            viewModel.onAction(CalculatorAction.MagicTriggered)
                         }
                     }
                 }
@@ -58,8 +60,15 @@ class MainActivity : ComponentActivity() {
                 if (state.isEditorOpen) {
                     CustomTextEditorScreen(
                         initialText = state.customText,
-                        shakeEnabled = state.shakeEnabled,
-                        onToggleShake = { viewModel.onAction(CalculatorAction.ToggleShakeFeature) },
+                        magicEnabled = state.shakeEnabled,
+                        oneShotAntiCopy = state.oneShotAntiCopy,
+                        selectedMode = state.triggerMode,
+                        hasProximitySensor = proximityAvailable,
+                        onToggleMagic = { viewModel.onAction(CalculatorAction.ToggleShakeFeature) },
+                        onToggleOneShotAntiCopy = {
+                            viewModel.onAction(CalculatorAction.ToggleOneShotAntiCopy)
+                        },
+                        onSelectMode = { viewModel.onAction(CalculatorAction.SetTriggerMode(it)) },
                         onSave = { viewModel.onAction(CalculatorAction.SaveCustomText(it)) },
                         onBack = { viewModel.onAction(CalculatorAction.DismissEditor) },
                     )
@@ -70,21 +79,6 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
-        }
-    }
-
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) {
-            hideSystemNavigationBar()
-        }
-    }
-
-    private fun hideSystemNavigationBar() {
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.navigationBars())
         }
     }
 }

@@ -10,6 +10,7 @@ object CalculatorEngine {
 
     private val mathContext = MathContext.DECIMAL64
     private const val MAX_INPUT_LENGTH = 15
+    private const val SECRET_REARM_AC_TAPS = 3
 
     fun reduce(state: CalculatorState, action: CalculatorAction): CalculatorState = when (action) {
         is CalculatorAction.Digit -> handleDigit(state, action.value)
@@ -20,11 +21,20 @@ object CalculatorEngine {
         CalculatorAction.ClearAll -> clearCalculation(state)
         CalculatorAction.ToggleSign -> handleToggleSign(state)
         CalculatorAction.Percentage -> handlePercentage(state)
-        CalculatorAction.ShakeDetected -> handleShake(state)
-        CalculatorAction.ToggleShakeFeature -> state.copy(shakeEnabled = !state.shakeEnabled)
+        CalculatorAction.MagicTriggered -> handleMagicTrigger(state)
+        CalculatorAction.ToggleShakeFeature -> {
+            val nextEnabled = !state.shakeEnabled
+            state.copy(shakeEnabled = nextEnabled, isMagicArmed = nextEnabled)
+        }
+        CalculatorAction.ToggleOneShotAntiCopy -> {
+            val nextOneShot = !state.oneShotAntiCopy
+            state.copy(oneShotAntiCopy = nextOneShot, isMagicArmed = state.shakeEnabled, acTapCount = 0)
+        }
+        is CalculatorAction.SetTriggerMode -> state.copy(triggerMode = action.mode)
         is CalculatorAction.SaveCustomText -> clearCalculation(state).copy(
             customText = action.text.ifBlank { CalculatorState.DEFAULT_CUSTOM_TEXT },
             isEditorOpen = false,
+            isMagicArmed = state.shakeEnabled,
         )
         CalculatorAction.DismissEditor -> clearCalculation(state).copy(
             isEditorOpen = false,
@@ -56,11 +66,13 @@ object CalculatorEngine {
             history = if (startingNewCalculation) "" else base.history,
             isError = false,
             showCustomText = false,
+            isMagicArmed = nextArmedAfterDismiss(base),
             isEnteringNewNumber = false,
             lastResult = if (startingNewCalculation) null else base.lastResult,
             lastOperand = if (startingNewCalculation) null else base.lastOperand,
             lastOperator = if (startingNewCalculation) null else base.lastOperator,
             secretBuffer = nextSecret,
+            acTapCount = 0,
         )
     }
 
@@ -77,11 +89,13 @@ object CalculatorEngine {
             history = if (startingNewCalculation) "" else base.history,
             isError = false,
             showCustomText = false,
+            isMagicArmed = nextArmedAfterDismiss(base),
             isEnteringNewNumber = false,
             lastResult = if (startingNewCalculation) null else base.lastResult,
             lastOperand = if (startingNewCalculation) null else base.lastOperand,
             lastOperator = if (startingNewCalculation) null else base.lastOperator,
             secretBuffer = "",
+            acTapCount = 0,
         )
     }
 
@@ -178,8 +192,20 @@ object CalculatorEngine {
     }
 
     private fun handleClearOrBackspace(state: CalculatorState): CalculatorState {
-        if (state.display == CalculatorState.ZERO || state.showCustomText || state.isError) {
+        if (state.showCustomText || state.isError) {
             return clearCalculation(state)
+        }
+
+        if (state.display == CalculatorState.ZERO) {
+            val nextTaps = state.acTapCount + 1
+            return if (nextTaps >= SECRET_REARM_AC_TAPS) {
+                clearCalculation(state).copy(
+                    isMagicArmed = if (state.shakeEnabled) true else state.isMagicArmed,
+                    acTapCount = 0,
+                )
+            } else {
+                clearCalculation(state).copy(acTapCount = nextTaps)
+            }
         }
 
         val trimmed = state.display.dropLast(1)
@@ -192,6 +218,7 @@ object CalculatorEngine {
             lastOperand = null,
             lastOperator = null,
             secretBuffer = state.secretBuffer.dropLast(1),
+            acTapCount = 0,
         )
     }
 
@@ -221,17 +248,21 @@ object CalculatorEngine {
         )
     }
 
-    private fun handleShake(state: CalculatorState): CalculatorState {
-        if (!state.shakeEnabled || state.isEditorOpen || state.isError) return state
+    private fun handleMagicTrigger(state: CalculatorState): CalculatorState {
+        if (!state.canTriggerMagic || state.isEditorOpen || state.isError) return state
         if (state.display == CalculatorState.ZERO) return state
         return state.copy(showCustomText = true)
     }
+
+    private fun nextArmedAfterDismiss(state: CalculatorState): Boolean =
+        if (state.showCustomText && state.oneShotAntiCopy) false else state.isMagicArmed
 
     private fun clearCalculation(state: CalculatorState): CalculatorState = state.copy(
         display = CalculatorState.ZERO,
         history = "",
         isError = false,
         showCustomText = false,
+        isMagicArmed = nextArmedAfterDismiss(state),
         firstOperand = null,
         activeOperator = null,
         isEnteringNewNumber = true,
@@ -239,6 +270,7 @@ object CalculatorEngine {
         lastOperand = null,
         lastOperator = null,
         secretBuffer = "",
+        acTapCount = 0,
     )
 
     private fun errorState(state: CalculatorState): CalculatorState = clearCalculation(state).copy(

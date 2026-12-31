@@ -19,6 +19,9 @@ class CalculatorViewModel(
         CalculatorState(
             customText = preferences.loadCustomText(),
             shakeEnabled = preferences.loadShakeEnabled(),
+            oneShotAntiCopy = preferences.loadOneShotAntiCopy(),
+            isMagicArmed = preferences.loadShakeEnabled(),
+            triggerMode = preferences.loadTriggerMode(),
         )
     )
     val state: StateFlow<CalculatorState> = _state.asStateFlow()
@@ -33,6 +36,8 @@ class CalculatorViewModel(
         when (action) {
             is CalculatorAction.SaveCustomText -> preferences.saveCustomText(next.customText)
             CalculatorAction.ToggleShakeFeature -> preferences.saveShakeEnabled(next.shakeEnabled)
+            CalculatorAction.ToggleOneShotAntiCopy -> preferences.saveOneShotAntiCopy(next.oneShotAntiCopy)
+            is CalculatorAction.SetTriggerMode -> preferences.saveTriggerMode(next.triggerMode)
             else -> Unit
         }
     }
