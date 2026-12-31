@@ -62,7 +62,7 @@ fun CustomTextEditorScreen(
                         text = "Custom Text",
                         color = CalculatorColors.PrimaryText,
                         fontFamily = SfProDisplay,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         fontSize = 18.sp,
                     )
                 },
@@ -81,7 +81,7 @@ fun CustomTextEditorScreen(
                             text = "OK",
                             color = CalculatorColors.OperatorButton,
                             fontFamily = SfProDisplay,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             fontSize = 17.sp,
                         )
                     }
