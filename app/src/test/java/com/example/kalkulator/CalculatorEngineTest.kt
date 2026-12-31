@@ -1,0 +1,169 @@
+package com.example.kalkulator
+
+import com.example.kalkulator.domain.CalculatorAction
+import com.example.kalkulator.domain.CalculatorEngine
+import com.example.kalkulator.domain.CalculatorState
+import com.example.kalkulator.domain.Operator
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CalculatorEngineTest {
+
+    private fun runActions(
+        initial: CalculatorState = CalculatorState(),
+        vararg actions: CalculatorAction,
+    ): CalculatorState = actions.fold(initial, CalculatorEngine::reduce)
+
+    private fun digits(number: String): Array<CalculatorAction> =
+        number.map { ch ->
+            if (ch == '.') CalculatorAction.Decimal else CalculatorAction.Digit(ch)
+        }.toTypedArray()
+
+    @Test
+    fun `exact decimal addition avoids floating point drift`() {
+        val state = runActions(
+            CalculatorState(),
+            *digits("0.1"),
+            CalculatorAction.OperatorPressed(Operator.ADD),
+            *digits("0.2"),
+            CalculatorAction.Equals,
+        )
+        assertEquals("0.3", state.display)
+        assertEquals("0.1 + 0.2 =", state.history)
+    }
+
+    @Test
+    fun `division by zero enters error state and recovers on next digit`() {
+        val errorState = runActions(
+            CalculatorState(),
+            *digits("8"),
+            CalculatorAction.OperatorPressed(Operator.DIVIDE),
+            *digits("0"),
+            CalculatorAction.Equals,
+        )
+        assertTrue(errorState.isError)
+        assertEquals(CalculatorState.ERROR_TEXT, errorState.display)
+
+        val recovered = CalculatorEngine.reduce(errorState, CalculatorAction.Digit('5'))
+        assertFalse(recovered.isError)
+        assertEquals("5", recovered.display)
+    }
+
+    @Test
+    fun `switching operator before entering second number updates operator without calculating`() {
+        val state = runActions(
+            CalculatorState(),
+            *digits("9"),
+            CalculatorAction.OperatorPressed(Operator.ADD),
+            CalculatorAction.OperatorPressed(Operator.MULTIPLY),
+            *digits("3"),
+            CalculatorAction.Equals,
+        )
+        assertEquals("27", state.display)
+    }
+
+    @Test
+    fun `repeated equals repeats last operation`() {
+        val state = runActions(
+            CalculatorState(),
+            *digits("5"),
+            CalculatorAction.OperatorPressed(Operator.ADD),
+            *digits("2"),
+            CalculatorAction.Equals,
+            CalculatorAction.Equals,
+            CalculatorAction.Equals,
+        )
+        assertEquals("11", state.display)
+    }
+
+    @Test
+    fun `backspace handles negative single digit safely`() {
+        val state = runActions(
+            CalculatorState(),
+            *digits("5"),
+            CalculatorAction.ToggleSign,
+            CalculatorAction.ClearOrBackspace,
+        )
+        assertEquals("0", state.display)
+    }
+
+    @Test
+    fun `percentage divides display value by 100`() {
+        val state = runActions(
+            CalculatorState(),
+            *digits("25"),
+            CalculatorAction.Percentage,
+        )
+        assertEquals("0.25", state.display)
+    }
+
+    @Test
+    fun `secret code 1337 followed by equals opens custom text editor and resets display to zero on OK`() {
+        val state = runActions(
+            CalculatorState(),
+            *digits("1337"),
+            CalculatorAction.Equals,
+        )
+        assertTrue(state.isEditorOpen)
+
+        val saved = CalculatorEngine.reduce(state, CalculatorAction.SaveCustomText("Halo Dunia"))
+        assertFalse(saved.isEditorOpen)
+        assertEquals("Halo Dunia", saved.customText)
+        assertEquals("0", saved.display)
+        assertEquals("", saved.history)
+
+        val dismissed = CalculatorEngine.reduce(state, CalculatorAction.DismissEditor)
+        assertFalse(dismissed.isEditorOpen)
+        assertEquals("0", dismissed.display)
+    }
+
+    @Test
+    fun `shake reveals custom text only when enabled and display is non-zero`() {
+        val atZero = runActions(
+            CalculatorState(customText = "Magic!"),
+            CalculatorAction.ShakeDetected,
+        )
+        assertFalse(atZero.showCustomText)
+
+        val nonZero = runActions(
+            CalculatorState(customText = "Magic!"),
+            *digits("42"),
+            CalculatorAction.ShakeDetected,
+        )
+        assertTrue(nonZero.showCustomText)
+        assertEquals("Magic!", nonZero.visibleDisplay)
+
+        val disabled = runActions(
+            CalculatorState(customText = "Magic!", shakeEnabled = false),
+            *digits("42"),
+            CalculatorAction.ShakeDetected,
+        )
+        assertFalse(disabled.showCustomText)
+    }
+
+    @Test
+    fun `starting a new number after equals clears previous history and last operation`() {
+        val state = runActions(
+            CalculatorState(),
+            *digits("5"),
+            CalculatorAction.OperatorPressed(Operator.ADD),
+            *digits("3"),
+            CalculatorAction.Equals,
+            *digits("2"),
+            CalculatorAction.Equals,
+        )
+        assertEquals("2", state.display)
+        assertEquals("", state.history)
+    }
+
+    @Test
+    fun `toggle shake feature flips shakeEnabled flag`() {
+        val initial = CalculatorState(shakeEnabled = true)
+        val toggledOff = CalculatorEngine.reduce(initial, CalculatorAction.ToggleShakeFeature)
+        assertFalse(toggledOff.shakeEnabled)
+        val toggledOn = CalculatorEngine.reduce(toggledOff, CalculatorAction.ToggleShakeFeature)
+        assertTrue(toggledOn.shakeEnabled)
+    }
+}
