@@ -8,7 +8,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -17,7 +19,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.kalkulator.data.SharedPreferencesMagicPreferences
 import com.example.kalkulator.domain.CalculatorAction
-import com.example.kalkulator.sensor.hasProximitySensor
+import com.example.kalkulator.sensor.SensorDebugInfo
+import com.example.kalkulator.sensor.hasCoverSensor
+import com.example.kalkulator.sensor.liveSensorDebugFlow
 import com.example.kalkulator.sensor.magicTriggerEvents
 import com.example.kalkulator.ui.CalculatorScreen
 import com.example.kalkulator.ui.CalculatorViewModel
@@ -43,7 +47,15 @@ class MainActivity : ComponentActivity() {
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 val context = LocalContext.current
                 val lifecycleOwner = LocalLifecycleOwner.current
-                val proximityAvailable = remember(context) { context.hasProximitySensor() }
+                val coverSensorAvailable = remember(context) { context.hasCoverSensor() }
+                var sensorDebug by remember { mutableStateOf(SensorDebugInfo()) }
+
+                LaunchedEffect(state.isEditorOpen, lifecycleOwner) {
+                    if (!state.isEditorOpen) return@LaunchedEffect
+                    lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                        context.liveSensorDebugFlow().collect { sensorDebug = it }
+                    }
+                }
 
                 LaunchedEffect(state.canTriggerMagic, state.triggerMode, lifecycleOwner) {
                     if (!state.canTriggerMagic) return@LaunchedEffect
@@ -62,11 +74,16 @@ class MainActivity : ComponentActivity() {
                         initialText = state.customText,
                         magicEnabled = state.shakeEnabled,
                         oneShotAntiCopy = state.oneShotAntiCopy,
+                        wordByWordReveal = state.wordByWordReveal,
                         selectedMode = state.triggerMode,
-                        hasProximitySensor = proximityAvailable,
+                        hasCoverSensor = coverSensorAvailable,
+                        sensorDebug = sensorDebug,
                         onToggleMagic = { viewModel.onAction(CalculatorAction.ToggleShakeFeature) },
                         onToggleOneShotAntiCopy = {
                             viewModel.onAction(CalculatorAction.ToggleOneShotAntiCopy)
+                        },
+                        onToggleWordByWordReveal = {
+                            viewModel.onAction(CalculatorAction.ToggleWordByWordReveal)
                         },
                         onSelectMode = { viewModel.onAction(CalculatorAction.SetTriggerMode(it)) },
                         onSave = { viewModel.onAction(CalculatorAction.SaveCustomText(it)) },

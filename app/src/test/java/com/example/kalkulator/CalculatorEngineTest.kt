@@ -185,6 +185,35 @@ class CalculatorEngineTest {
     }
 
     @Test
+    fun `word by word reveal shows one additional word per trigger and locks after clear`() {
+        val initial = CalculatorState(
+            customText = "Kamu Pasti Kaget",
+            wordByWordReveal = true,
+            oneShotAntiCopy = true,
+            isMagicArmed = true,
+        )
+
+        val step1 = runActions(initial, *digits("12"), CalculatorAction.MagicTriggered)
+        assertTrue(step1.showCustomText)
+        assertEquals("Kamu", step1.visibleDisplay)
+
+        val step2 = CalculatorEngine.reduce(step1, CalculatorAction.MagicTriggered)
+        assertEquals("Kamu Pasti", step2.visibleDisplay)
+
+        val step3 = CalculatorEngine.reduce(step2, CalculatorAction.MagicTriggered)
+        assertEquals("Kamu Pasti Kaget", step3.visibleDisplay)
+
+        // Extra trigger stays cleanly at full text
+        val step4 = CalculatorEngine.reduce(step3, CalculatorAction.MagicTriggered)
+        assertEquals("Kamu Pasti Kaget", step4.visibleDisplay)
+
+        // Clearing resets word progress and auto-locks anti-copy
+        val cleared = CalculatorEngine.reduce(step4, CalculatorAction.ClearOrBackspace)
+        assertEquals("0", cleared.visibleDisplay)
+        assertFalse(cleared.isMagicArmed)
+    }
+
+    @Test
     fun `set trigger mode updates state cleanly`() {
         val updated = CalculatorEngine.reduce(
             CalculatorState(),

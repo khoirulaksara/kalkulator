@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kalkulator.domain.MagicTriggerMode
+import com.example.kalkulator.sensor.SensorDebugInfo
 import com.example.kalkulator.ui.theme.CalculatorColors
 import com.example.kalkulator.ui.theme.SfProDisplay
 
@@ -53,10 +54,13 @@ fun CustomTextEditorScreen(
     initialText: String,
     magicEnabled: Boolean,
     oneShotAntiCopy: Boolean,
+    wordByWordReveal: Boolean,
     selectedMode: MagicTriggerMode,
-    hasProximitySensor: Boolean,
+    hasCoverSensor: Boolean,
+    sensorDebug: SensorDebugInfo,
     onToggleMagic: () -> Unit,
     onToggleOneShotAntiCopy: () -> Unit,
+    onToggleWordByWordReveal: () -> Unit,
     onSelectMode: (MagicTriggerMode) -> Unit,
     onSave: (String) -> Unit,
     onBack: () -> Unit,
@@ -227,6 +231,46 @@ fun CustomTextEditorScreen(
                         ),
                     )
                 }
+
+                HorizontalDivider(
+                    color = CalculatorColors.Background,
+                    thickness = 0.75.dp,
+                    modifier = Modifier.padding(start = 16.dp),
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = "Muncul Per Kata",
+                            color = CalculatorColors.PrimaryText,
+                            fontSize = 17.sp,
+                            fontFamily = SfProDisplay,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Pemicu ke-1 munculkan kata pertama, pemicu berikutnya lanjut kata selanjutnya",
+                            color = CalculatorColors.SecondaryText,
+                            fontSize = 13.sp,
+                            fontFamily = SfProDisplay,
+                        )
+                    }
+
+                    Switch(
+                        checked = wordByWordReveal,
+                        onCheckedChange = { onToggleWordByWordReveal() },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = CalculatorColors.PrimaryText,
+                            checkedTrackColor = CalculatorColors.OperatorButton,
+                        ),
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(22.dp))
@@ -247,7 +291,7 @@ fun CustomTextEditorScreen(
                     .background(CalculatorColors.CardSurface),
             ) {
                 MagicTriggerMode.entries.forEachIndexed { index, mode ->
-                    val supported = !mode.usesProximity || hasProximitySensor
+                    val supported = !mode.usesProximity || hasCoverSensor
                     val isSelected = mode == selectedMode
 
                     Row(
@@ -297,6 +341,55 @@ fun CustomTextEditorScreen(
                         )
                     }
                 }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Text(
+                text = "TES SENSOR (COBA TUTUP BAGIAN ATAS LAYAR)",
+                color = CalculatorColors.SecondaryText,
+                fontSize = 12.sp,
+                fontFamily = SfProDisplay,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(CalculatorColors.CardSurface)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    val proxText = if (sensorDebug.hasProximity) {
+                        if (sensorDebug.isProximityNear) "Proximity: Dekat" else "Proximity: Jauh"
+                    } else {
+                        "Proximity: Tidak ada"
+                    }
+                    val lightText = sensorDebug.lightLux?.let { "Cahaya: ${it.toInt()} lux" }
+                        ?: "Cahaya: -"
+                    Text(
+                        text = "$proxText  •  $lightText",
+                        color = CalculatorColors.PrimaryText,
+                        fontSize = 14.sp,
+                        fontFamily = SfProDisplay,
+                    )
+                }
+
+                Text(
+                    text = if (sensorDebug.isCovered) "TERTUTUP" else "TERBUKA",
+                    color = if (sensorDebug.isCovered) {
+                        CalculatorColors.OperatorButton
+                    } else {
+                        CalculatorColors.SecondaryText
+                    },
+                    fontSize = 13.sp,
+                    fontFamily = SfProDisplay,
+                    fontWeight = FontWeight.Medium,
+                )
             }
         }
     }

@@ -73,18 +73,24 @@ fun CalculatorScreen(
     var renderedText by remember { mutableStateOf(state.visibleDisplay) }
     val scaleAnim = remember { Animatable(1f) }
 
-    LaunchedEffect(state.showCustomText, state.visibleDisplay, state.triggerMode) {
+    LaunchedEffect(state.showCustomText, state.visibleDisplay, state.revealedWordCount, state.triggerMode) {
         if (state.showCustomText && !state.triggerMode.isHiddenReveal) {
-            val target = state.customText
+            val target = state.visibleDisplay
+            val stablePrefixLength = if (target.startsWith(renderedText) && renderedText.isNotEmpty()) {
+                renderedText.length
+            } else {
+                0
+            }
             val morphCharset = "0123456789"
             val steps = 8
-            scaleAnim.snapTo(0.95f)
+            scaleAnim.snapTo(0.96f)
             for (step in 1 until steps) {
-                val revealCount = (target.length * step) / steps
+                val revealEnd = stablePrefixLength +
+                    ((target.length - stablePrefixLength) * step) / steps
                 renderedText = buildString(target.length) {
                     for (i in target.indices) {
                         val ch = target[i]
-                        if (i < revealCount || ch.isWhitespace()) {
+                        if (i < revealEnd || ch.isWhitespace()) {
                             append(ch)
                         } else {
                             append(morphCharset[Random.nextInt(morphCharset.length)])

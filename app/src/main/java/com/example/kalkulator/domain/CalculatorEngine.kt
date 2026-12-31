@@ -30,6 +30,10 @@ object CalculatorEngine {
             val nextOneShot = !state.oneShotAntiCopy
             state.copy(oneShotAntiCopy = nextOneShot, isMagicArmed = state.shakeEnabled, acTapCount = 0)
         }
+        CalculatorAction.ToggleWordByWordReveal -> state.copy(
+            wordByWordReveal = !state.wordByWordReveal,
+            revealedWordCount = 0,
+        )
         is CalculatorAction.SetTriggerMode -> state.copy(triggerMode = action.mode)
         is CalculatorAction.SaveCustomText -> clearCalculation(state).copy(
             customText = action.text.ifBlank { CalculatorState.DEFAULT_CUSTOM_TEXT },
@@ -66,6 +70,7 @@ object CalculatorEngine {
             history = if (startingNewCalculation) "" else base.history,
             isError = false,
             showCustomText = false,
+            revealedWordCount = 0,
             isMagicArmed = nextArmedAfterDismiss(base),
             isEnteringNewNumber = false,
             lastResult = if (startingNewCalculation) null else base.lastResult,
@@ -89,6 +94,7 @@ object CalculatorEngine {
             history = if (startingNewCalculation) "" else base.history,
             isError = false,
             showCustomText = false,
+            revealedWordCount = 0,
             isMagicArmed = nextArmedAfterDismiss(base),
             isEnteringNewNumber = false,
             lastResult = if (startingNewCalculation) null else base.lastResult,
@@ -250,8 +256,25 @@ object CalculatorEngine {
 
     private fun handleMagicTrigger(state: CalculatorState): CalculatorState {
         if (!state.canTriggerMagic || state.isEditorOpen || state.isError) return state
-        if (state.display == CalculatorState.ZERO) return state
-        return state.copy(showCustomText = true)
+        if (!state.showCustomText && state.display == CalculatorState.ZERO) return state
+
+        if (state.wordByWordReveal) {
+            val totalWords = state.customText.trim()
+                .split(Regex("\\s+"))
+                .count { it.isNotEmpty() }
+                .coerceAtLeast(1)
+            val nextCount = (if (state.showCustomText) state.revealedWordCount + 1 else 1)
+                .coerceAtMost(totalWords)
+            return state.copy(
+                showCustomText = true,
+                revealedWordCount = nextCount,
+            )
+        }
+
+        return state.copy(
+            showCustomText = true,
+            revealedWordCount = 0,
+        )
     }
 
     private fun nextArmedAfterDismiss(state: CalculatorState): Boolean =
@@ -262,6 +285,7 @@ object CalculatorEngine {
         history = "",
         isError = false,
         showCustomText = false,
+        revealedWordCount = 0,
         isMagicArmed = nextArmedAfterDismiss(state),
         firstOperand = null,
         activeOperator = null,

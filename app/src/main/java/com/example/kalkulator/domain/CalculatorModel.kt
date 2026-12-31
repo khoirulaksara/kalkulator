@@ -63,6 +63,7 @@ sealed interface CalculatorAction {
     data object MagicTriggered : CalculatorAction
     data object ToggleShakeFeature : CalculatorAction
     data object ToggleOneShotAntiCopy : CalculatorAction
+    data object ToggleWordByWordReveal : CalculatorAction
     data class SetTriggerMode(val mode: MagicTriggerMode) : CalculatorAction
     data class SaveCustomText(val text: String) : CalculatorAction
     data object DismissEditor : CalculatorAction
@@ -76,7 +77,9 @@ data class CalculatorState(
     val customText: String = DEFAULT_CUSTOM_TEXT,
     val shakeEnabled: Boolean = true,
     val oneShotAntiCopy: Boolean = true,
+    val wordByWordReveal: Boolean = false,
     val isMagicArmed: Boolean = true,
+    val revealedWordCount: Int = 0,
     val triggerMode: MagicTriggerMode = MagicTriggerMode.PROXIMITY_WAVE,
     val isEditorOpen: Boolean = false,
     internal val firstOperand: BigDecimal? = null,
@@ -92,7 +95,18 @@ data class CalculatorState(
         get() = if (display == ZERO || showCustomText || isError) "AC" else "⌫"
 
     val visibleDisplay: String
-        get() = if (showCustomText) customText else display
+        get() = when {
+            !showCustomText -> display
+            wordByWordReveal -> {
+                val words = customText.trim().split(WHITESPACE_REGEX).filter { it.isNotEmpty() }
+                if (words.isEmpty()) {
+                    customText
+                } else {
+                    words.take(revealedWordCount.coerceAtLeast(1)).joinToString(" ")
+                }
+            }
+            else -> customText
+        }
 
     val canTriggerMagic: Boolean
         get() = shakeEnabled && (!oneShotAntiCopy || isMagicArmed)
@@ -102,5 +116,6 @@ data class CalculatorState(
         const val ERROR_TEXT = "Error"
         const val DEFAULT_CUSTOM_TEXT = "Custom Text"
         const val SECRET_CODE = "1337"
+        private val WHITESPACE_REGEX = Regex("\\s+")
     }
 }

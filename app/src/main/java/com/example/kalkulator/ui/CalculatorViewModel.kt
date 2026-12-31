@@ -20,6 +20,7 @@ class CalculatorViewModel(
             customText = preferences.loadCustomText(),
             shakeEnabled = preferences.loadShakeEnabled(),
             oneShotAntiCopy = preferences.loadOneShotAntiCopy(),
+            wordByWordReveal = preferences.loadWordByWordReveal(),
             isMagicArmed = preferences.loadShakeEnabled(),
             triggerMode = preferences.loadTriggerMode(),
         )
@@ -37,6 +38,7 @@ class CalculatorViewModel(
             is CalculatorAction.SaveCustomText -> preferences.saveCustomText(next.customText)
             CalculatorAction.ToggleShakeFeature -> preferences.saveShakeEnabled(next.shakeEnabled)
             CalculatorAction.ToggleOneShotAntiCopy -> preferences.saveOneShotAntiCopy(next.oneShotAntiCopy)
+            CalculatorAction.ToggleWordByWordReveal -> preferences.saveWordByWordReveal(next.wordByWordReveal)
             is CalculatorAction.SetTriggerMode -> preferences.saveTriggerMode(next.triggerMode)
             else -> Unit
         }
